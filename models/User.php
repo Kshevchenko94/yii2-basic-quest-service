@@ -2,103 +2,163 @@
 
 namespace app\models;
 
-class User extends \yii\base\BaseObject implements \yii\web\IdentityInterface
+use Yii;
+use yii\base\Exception;
+use yii\db\ActiveQuery;
+use yii\db\ActiveRecord;
+use yii\web\IdentityInterface;
+
+/**
+ * This is the model class for table "users".
+ *
+ * @property int $id
+ * @property string $phone
+ * @property string $name
+ * @property string $email
+ * @property string $password_hash
+ * @property string|null $created_at
+ * @property string|null $updated_at
+ *
+ * @property QuestSlots[] $questSlots
+ */
+class User extends ActiveRecord implements IdentityInterface
 {
-    public $id;
-    public $username;
-    public $password;
-    public $authKey;
-    public $accessToken;
-
-    private static $users = [
-        '100' => [
-            'id' => '100',
-            'username' => 'admin',
-            'password' => 'admin',
-            'authKey' => 'test100key',
-            'accessToken' => '100-token',
-        ],
-        '101' => [
-            'id' => '101',
-            'username' => 'demo',
-            'password' => 'demo',
-            'authKey' => 'test101key',
-            'accessToken' => '101-token',
-        ],
-    ];
-
+    public ?string $rawPassword = null;
 
     /**
      * {@inheritdoc}
      */
-    public static function findIdentity($id)
+    public static function tableName(): string
     {
-        return isset(self::$users[$id]) ? new static(self::$users[$id]) : null;
+        return 'users';
     }
 
     /**
      * {@inheritdoc}
      */
-    public static function findIdentityByAccessToken($token, $type = null)
+    public function rules(): array
     {
-        foreach (self::$users as $user) {
-            if ($user['accessToken'] === $token) {
-                return new static($user);
-            }
-        }
-
-        return null;
+        return [
+            [['phone', 'name', 'email', 'rawPassword'], 'required'],
+            [['password_hash'], 'safe'],
+            ['email', 'email'],
+            ['email', 'unique'],
+            ['phone', 'unique'],
+            ['rawPassword', 'string', 'min' => 6],
+        ];
     }
 
     /**
-     * Finds user by username
+     * {@inheritdoc}
+     */
+    public function attributeLabels(): array
+    {
+        return [
+            'id' => 'ID',
+            'phone' => 'Phone',
+            'name' => 'Name',
+            'email' => 'Email',
+            'password_hash' => 'Password Hash',
+            'created_at' => 'Created At',
+            'updated_at' => 'Updated At',
+        ];
+    }
+
+    /**
+     * Gets query for [[QuestSlots]].
      *
-     * @param string $username
-     * @return static|null
+     * @return ActiveQuery
      */
-    public static function findByUsername($username)
+    public function getQuestSlots(): ActiveQuery
     {
-        foreach (self::$users as $user) {
-            if (strcasecmp($user['username'], $username) === 0) {
-                return new static($user);
-            }
-        }
+        return $this->hasMany(QuestSlots::class, ['user_id' => 'id']);
+    }
 
+    /**
+     * @param $id
+     * @return User|null
+     */
+    public static function findIdentity($id): ?User
+    {
+        return static::findOne($id);
+    }
+
+    /**
+     * @param $token
+     * @param $type
+     * @return null
+     */
+    public static function findIdentityByAccessToken($token, $type = null): null
+    {
+        // Реализация через JWT
         return null;
     }
 
     /**
-     * {@inheritdoc}
+     * @return int
      */
-    public function getId()
+    public function getId(): int
     {
         return $this->id;
     }
 
     /**
-     * {@inheritdoc}
+     * @return null
      */
-    public function getAuthKey()
+    public function getAuthKey(): null
     {
-        return $this->authKey;
+        return null;
     }
 
     /**
-     * {@inheritdoc}
+     * @param $email
+     * @return User|null
      */
-    public function validateAuthKey($authKey)
+    public static function findByEmail($email): ?User
     {
-        return $this->authKey === $authKey;
+        return static::findOne(['email' => $email]);
     }
 
     /**
-     * Validates password
-     *
-     * @param string $password password to validate
-     * @return bool if password provided is valid for current user
+     * @param $authKey
+     * @return bool
      */
-    public function validatePassword($password)
+    public function validateAuthKey($authKey): bool
     {
-        return $this->password === $password;
+        return false;
+    }
+
+    /**
+     * @param string $password
+     * @return bool
+     */
+    public function validatePassword(string $password): bool
+    {
+        return Yii::$app->security->validatePassword($password, $this->password_hash);
+    }
+
+    /**
+     * @param string $password
+     * @return void
+     * @throws Exception
+     */
+    public function setPassword(string $password): void
+    {
+        $this->password_hash = Yii::$app->security->generatePasswordHash($password);
+    }
+
+    /**
+     * @throws Exception
+     */
+    public function beforeSave($insert): bool
+    {
+        if (parent::beforeSave($insert)) {
+            if ($this->rawPassword) {
+                $this->setPassword($this->rawPassword);
+            }
+
+            return true;
+        }
+        return false;
     }
 }

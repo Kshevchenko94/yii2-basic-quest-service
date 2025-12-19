@@ -2,6 +2,6 @@
 
 return [
     'adminEmail' => 'admin@example.com',
-    'senderEmail' => 'noreply@example.com',
-    'senderName' => 'Example.com mailer',
+    'jwtSecret' => $_ENV['JWT_SECRET'],
+    'jwtDuration' => 3600, // 1 час
 ];

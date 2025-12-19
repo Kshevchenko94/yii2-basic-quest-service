@@ -1,7 +1,15 @@
 <?php
 
+use app\components\JwtService;
+use app\services\booking\BookingService;
+use app\services\interfaces\booking\BookingServiceInterface;
+use app\services\interfaces\slot\SlotServiceInterface;
+use app\services\slot\SlotService;
+use yii\symfonymailer\Mailer;
+
 $params = require __DIR__ . '/params.php';
 $db = require __DIR__ . '/db.php';
+$apiV1Rules = require __DIR__ . '/api/v1/rules.php';
 
 $config = [
     'id' => 'basic',
@@ -11,23 +19,43 @@ $config = [
         '@bower' => '@vendor/bower-asset',
         '@npm'   => '@vendor/npm-asset',
     ],
+    'container' => [
+        'definitions' => [
+            SlotServiceInterface::class => SlotService::class,
+            BookingServiceInterface::class => BookingService::class,
+        ]
+    ],
     'components' => [
+        'response' => [
+            'format' => yii\web\Response::FORMAT_JSON,
+            'charset' => 'UTF-8',
+        ],
+        'jwt' => [
+            'class' => JwtService::class,
+            'secret' => $params['jwtSecret'],
+            'duration' => $params['jwtDuration'],
+        ],
         'request' => [
             // !!! insert a secret key in the following (if it is empty) - this is required by cookie validation
-            'cookieValidationKey' => '',
+            'cookieValidationKey' => 'fegrhtyhjujku6jy5hj5thtrgerg',
+            'parsers' => [
+                'application/json' => 'yii\web\JsonParser', // Разрешить входящие JSON данные
+            ]
         ],
         'cache' => [
             'class' => 'yii\caching\FileCache',
         ],
         'user' => [
             'identityClass' => 'app\models\User',
-            'enableAutoLogin' => true,
+            'enableSession' => false,
+            'enableAutoLogin' => false,
+            'loginUrl' => null,
         ],
         'errorHandler' => [
             'errorAction' => 'site/error',
         ],
         'mailer' => [
-            'class' => \yii\symfonymailer\Mailer::class,
+            'class' => Mailer::class,
             'viewPath' => '@app/mail',
             // send all mails to a file by default.
             'useFileTransport' => true,
@@ -42,14 +70,11 @@ $config = [
             ],
         ],
         'db' => $db,
-        /*
         'urlManager' => [
             'enablePrettyUrl' => true,
             'showScriptName' => false,
-            'rules' => [
-            ],
+            'rules' => $apiV1Rules,
         ],
-        */
     ],
     'params' => $params,
 ];
